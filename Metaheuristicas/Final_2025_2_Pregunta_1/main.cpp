@@ -26,7 +26,7 @@ struct Camion {
     vector<int> costos;
 };
 
-struct RCL {
+struct Candidato {
     int camion;
     Pedido pedido;
     int costo;
@@ -43,14 +43,14 @@ void completarDatosCamiones(vector<Camion> &camiones,
     }
 }
 
-vector<RCL> PrepararRCL(vector<Camion> &solucionActual,
+vector<Candidato> PrepararCandidatos(vector<Camion> &solucionActual,
     vector<Pedido> &pedidos,int numPedidos) {
-    vector<RCL> rcl{};
+    vector<Candidato> rcl{};
     for(int i=0;i<NUM_CAMIONES;i++) {
         for(int j=0;j<numPedidos;j++) {
             if (!pedidos[j].usado and
                 solucionActual[i].capacidad>=pedidos[j].peso) {
-                RCL posible{};
+                Candidato posible{};
                 posible.pedido=pedidos[j];
                 posible.camion=i;
                 posible.costo=solucionActual[i].costos[pedidos[j].zona-1];//-1 por que los indices van desde 0
@@ -61,14 +61,14 @@ vector<RCL> PrepararRCL(vector<Camion> &solucionActual,
     return rcl;
 }
 
-bool compararDatosRCL(const RCL &elemento1,const RCL &elemento2) {
+bool compararDatosRCL(const Candidato &elemento1,const Candidato &elemento2) {
     return elemento1.costo<elemento2.costo;
 }
 
-vector<RCL> tomarSolucionesSobreUmbral(const vector<RCL> &rcl,
+vector<Candidato> tomarSolucionesSobreUmbral(const vector<Candidato> &rcl,
     double umbral) {
-    vector<RCL> sobreUmbral{};
-    for(const RCL &solucion:rcl) {
+    vector<Candidato> sobreUmbral{};
+    for(const Candidato &solucion:rcl) {
         if (solucion.costo<=umbral) {
             sobreUmbral.push_back(solucion);
         }
@@ -76,7 +76,7 @@ vector<RCL> tomarSolucionesSobreUmbral(const vector<RCL> &rcl,
     return sobreUmbral;
 }
 
-void marcarUsado(vector<Pedido> &pedidosCopia, vector<RCL> sobreUmbral, int pos) {
+void marcarUsado(vector<Pedido> &pedidosCopia, vector<Candidato> sobreUmbral, int pos) {
     for(Pedido &pedido:pedidosCopia) {
         if (pedido.id==sobreUmbral[pos].pedido.id) {
             pedido.usado=true;
@@ -99,20 +99,20 @@ void construirGrasp(int *capacidades,vector<Pedido> &pedidos,
         double costoTotal=0;
         int numPedidosCopia=numPedidos;
         while (numPedidosCopia > 0) {
-            vector<RCL> rcl=PrepararRCL(solucionActual,pedidosCopia,numPedidos);
-            sort(rcl.begin(),rcl.end(),compararDatosRCL);
-            double beta=rcl.front().costo;
-            double tao=rcl.back().costo;
+            vector<Candidato> candidatos=PrepararCandidatos(solucionActual,pedidosCopia,numPedidos);
+            sort(candidatos.begin(),candidatos.end(),compararDatosRCL);
+            double beta=candidatos.front().costo;
+            double tao=candidatos.back().costo;
 
             double umbral=beta+ALFA*(tao-beta);
 
             //sobreUmbral:
-            vector<RCL> sobreUmbral=tomarSolucionesSobreUmbral(rcl,umbral);
-            int pos=rand()%sobreUmbral.size();
-            solucionActual[sobreUmbral[pos].camion].pedidos.push_back(sobreUmbral[pos].pedido);
-            marcarUsado(pedidosCopia, sobreUmbral, pos);
-            costoTotal+=sobreUmbral[pos].costo;
-            solucionActual[sobreUmbral[pos].camion].capacidad-=sobreUmbral[pos].pedido.peso;
+            vector<Candidato> rcl=tomarSolucionesSobreUmbral(candidatos,umbral);
+            int pos=rand()%rcl.size();
+            solucionActual[rcl[pos].camion].pedidos.push_back(rcl[pos].pedido);
+            marcarUsado(pedidosCopia, rcl, pos);
+            costoTotal+=rcl[pos].costo;
+            solucionActual[rcl[pos].camion].capacidad-=rcl[pos].pedido.peso;
             numPedidosCopia--;
         }
         if (menorCosto>costoTotal) {
